@@ -18,8 +18,11 @@ logger = logging.getLogger(__name__)
 
 # Socat commands
 PORT=54321
-SOCAT_COMMAND = ["socat", f"tcp-l:{PORT},reuseaddr,fork", "file:/dev/ur-ttylink/ttyTool,nonblock,raw,waitlock=/tmp/lock_tty"]
-STOP_SOCAT_COOMAND = "killall -9 socat 2> /dev/null"
+LOCK_FILE = "/tmp/lock_tty"
+SOCAT_COMMAND = ["socat", f"tcp-l:{PORT},reuseaddr,fork", f"file:/dev/ur-ttylink/ttyTool,nonblock,raw,waitlock={LOCK_FILE}"]
+# socat cannot remove its lock file when being killed. A stale lock file would block all future
+# connections, so it is removed after all socat processes are gone.
+STOP_SOCAT_COOMAND = f"killall -9 socat 2> /dev/null; rm -f {LOCK_FILE}"
 IS_SOCAT_SERVER_RUNNING_COMMAND = f"socat /dev/null TCP:127.0.0.1:{PORT}"
 STATUS_FILENAME = "/data/socat_server_status.json"
 

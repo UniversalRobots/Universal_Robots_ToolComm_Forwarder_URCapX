@@ -18,6 +18,13 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v6
 
+      # Start URSim early, so it boots while the URCapX is being built
+      - name: Start URSim
+        run: |
+          docker network create --subnet 192.168.56.0/24 ursim_net
+          docker run -d --privileged --name ursim --network ursim_net --ip 192.168.56.101 \
+            universalrobots/ursim_polyscopex:latest
+
       - name: Set up Node.js
         uses: actions/setup-node@v6
         with:
@@ -32,6 +39,30 @@ jobs:
 
       - name: Build project
         run: npm run build
+
+      - name: Wait for URSim
+        run: |
+          timeout 600 bash -c 'until curl -sf -o /dev/null http://192.168.56.101/universal-robots/urservice/api/v1/urcaps; do sleep 5; done'
+
+      - name: Install URCapX in URSim
+        run: skip_validation=true npx install-urcap 'target/tool-comm-forwarder-*.urcapx' --host 192.168.56.101
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+
+      - name: Run integration tests
+        working-directory: tests
+        run: |
+          pip install -r requirements.txt
+          pytest -v
+
+      - name: URSim logs
+        if: failure()
+        run: |
+          docker logs ursim
+          docker exec ursim docker logs universal-robots_tool-comm-forwarder_tool-comm-forwarder-backend || true
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v5

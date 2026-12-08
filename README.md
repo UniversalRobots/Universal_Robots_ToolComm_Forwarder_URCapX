@@ -107,4 +107,37 @@ Run this command to install the built URCap to the robot.
 
 ```shell
 npm run install-urcap -- --host <robot_ip_address>
-````
+```
+
+## Testing
+
+The `tests` folder contains integration tests that run against a PolyScope X URSim. They check
+that an external application can talk to a device on the tool flange through the forwarder.
+
+URSim doesn't provide the tool flange's serial device to URCaps. So the tests start a simulated
+tool ([`tests/simulated_tool.py`](tests/simulated_tool.py)) inside the URCap's backend container.
+It creates a pseudo terminal at `/dev/ur-ttylink/ttyTool`, the path where the robot provides the
+tool's tty, and answers a simple line-based protocol. A dummy application
+([`tests/tool_client.py`](tests/tool_client.py)) then talks to it through the forwarder's TCP
+port.
+
+To run the tests:
+
+1. Start a PolyScope X URSim docker container. By default the tests expect it to be named `ursim`
+   and reachable at `192.168.56.101`. Set `URSIM_CONTAINER` and `URSIM_HOST` to change that:
+   ```shell
+   docker network create --subnet 192.168.56.0/24 ursim_net
+   docker run -d --privileged --name ursim --network ursim_net --ip 192.168.56.101 universalrobots/ursim_polyscopex:latest
+   ```
+2. Build the URCapX and install it into URSim:
+   ```shell
+   npm run build
+   skip_validation=true npx install-urcap 'target/tool-comm-forwarder-*.urcapx' --host 192.168.56.101
+   ```
+3. Run the tests:
+   ```shell
+   pip install -r tests/requirements.txt
+   cd tests && pytest -v
+   ```
+
+The tests start and stop tool forwarding. Afterwards they restore the state they found.
