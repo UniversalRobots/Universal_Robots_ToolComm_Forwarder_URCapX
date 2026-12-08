@@ -15,3 +15,7 @@ node_modules/
 package-lock.json
 
 tool-comm-forwarder-frontend/dist/
+
+# Python
+__pycache__/
+.pytest_cache/
